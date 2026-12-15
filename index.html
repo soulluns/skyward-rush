@@ -1,0 +1,62 @@
+<!doctype html><html lang="ko"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="icon" href="data:,"><title>Skyward Rush · 천공의 성문</title>
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;-webkit-tap-highlight-color:transparent}
+body{background:#070f1f;color:white;font-family:system-ui,sans-serif;overflow:hidden;margin:0}
+main,#cover,#rotate{position:fixed;inset:0;display:grid;place-items:center}
+canvas{width:min(100vw,177.7778dvh);height:min(56.25vw,100dvh);outline:none}
+#cover{background:linear-gradient(95deg,#051127fa 5%,#081b40c9 43%,#04112b33),url(cover.png) left 46%/146% auto;justify-items:start;padding-left:10vw}
+h1{font:italic 1000 12vmin/.82 Arial,sans-serif;letter-spacing:-.065em;margin:4vmin 0;text-shadow:0 5px #194382}
+em{color:#79edff}small{color:#97eaff;font-size:3vmin;letter-spacing:.28em}p{font-size:3.6vmin;line-height:1.6}
+button{color:white;border:1px solid #a4e6ffb0;background:#092342bf;box-shadow:inset 0 0 0 3px #ffffff14,0 3px 8px #04152855;font:bold 3.5vmin system-ui;border-radius:50%;width:15vmin;height:15vmin;position:absolute;transform:translate(-50%,50%)}
+#play{position:static;transform:none;width:54vmin;height:12vmin;border:0;border-radius:1vmin;background:#ffce62;color:#132341;font-size:4.3vmin}
+#pad{position:fixed;inset:0 max(3vmin,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(3vmin,env(safe-area-inset-left));pointer-events:none}
+#pad button{pointer-events:auto}
+#pad .active{background:#fff;color:#09304a;box-shadow:0 0 18px #70efff}
+#pad .attack{background:#ae4724dd;border-color:#ffda88;width:20vmin;height:20vmin;font-size:4.5vmin}
+#pad .skill{background:#24458ad9}
+#pad .top{width:10vmin;height:9vmin;border-radius:2vmin;font-size:3vmin}
+#rotate{display:none;background:#081830;text-align:center}
+[hidden]{display:none!important}
+@media(orientation:portrait){#rotate{display:grid}}
+</style>
+<main><canvas id="game" width="1280" height="720" tabindex="0"></canvas></main>
+<div id="pad" hidden></div>
+<section id="cover"><div><small>01 — 천공의 성문</small><h1>SKYWARD<br><em>RUSH</em></h1>
+<p>좌우 두 번 탭으로 대시 · 점프를 길게 눌러 다리 건너기<br>공격을 누르면 연속 타격 · 띄우기를 길게 눌렀다 떼면 내려찍기</p>
+<button id="play">전투 시작　▶</button><p id="status">가로 모드 · 첫 실행은 Wi-Fi를 권장해요</p></div></section>
+<div id="rotate"><div><small>SKYWARD RUSH</small><h2>휴대폰을 가로로 돌려 주세요</h2></div></div>
+<script>
+const $=s=>document.querySelector(s),pad=$('#pad'),play=$('#play'),game=$('#game'),msg=$('#status')
+const fingers=new Map();window.rushMask=window.rushTap=0
+function sync(){
+ window.rushMask=0
+ for(const b of fingers.values())window.rushMask|=1<<b.key
+ for(const b of pad.children)b.classList.toggle('active',!!(window.rushMask&(1<<b.key)))
+}
+function release(){fingers.clear();window.rushTap=0;sync()}
+window.onblur=release;window.onpagehide=release;document.onvisibilitychange=release;window.oncontextmenu=e=>e.preventDefault()
+function add(label,key,x,y,cls=''){
+ const b=document.createElement('button');b.textContent=label;b.key=key;b.className=cls
+ b.style.left=x<0?'calc(100% - '+(-x)+'vmin)':x+'vmin';b.style.bottom=y+'vmin';pad.append(b)
+ b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);fingers.set(e.pointerId,b);window.rushTap|=1<<key;sync()}
+ b.onpointercancel=b.onlostpointercapture=b.onpointerup=e=>{fingers.delete(e.pointerId);sync()}
+}
+add('◀',0,10,21);add('▶',1,31,21);add('▼',2,20.5,9)
+add('점프',3,-10,32);add('공격',4,-18,12,'attack');add('띄우기',5,-31,30)
+add('회피',6,-38,10);add('볼트',7,-39,46,'skill');add('난무',8,-21,47,'skill')
+;['Ⅱ','♫','캐릭','스킬','가방','↵'].forEach((l,i)=>add(l,9+i,6+(i<2?i:i-2)*11, i<2?63:52,'top'))
+function fail(e){msg.textContent='실행 실패 · '+String(e).slice(0,160);play.textContent='다시 시도';play.disabled=false;play.onclick=()=>location.reload()}
+play.onclick=()=>{
+ play.disabled=true;play.textContent='불러오는 중';msg.textContent='게임 파일을 준비하고 있어요'
+ document.documentElement.requestFullscreen?.().catch(()=>{})
+ let s=document.createElement('script'),base='Rush/Build/Rush'
+ s.src=base+'.loader.js';s.onerror=()=>fail('웹 서버 연결을 확인해 주세요')
+ s.onload=()=>createUnityInstance(game,{dataUrl:base+'.data',frameworkUrl:base+'.framework.js',codeUrl:base+'.wasm',streamingAssetsUrl:'Rush/StreamingAssets',companyName:'JH',productName:'Skyward Rush',productVersion:'1.0',devicePixelRatio:Math.min(2,Math.max(1.5,devicePixelRatio),1600/innerWidth)},v=>play.textContent='불러오는 중　'+Math.round(v*100)+'%').then(u=>{window.unity=u;$('#cover').hidden=true;pad.hidden=false;game.focus()}).catch(fail)
+ document.body.append(s)
+}
+</script></html>
+
+
+
